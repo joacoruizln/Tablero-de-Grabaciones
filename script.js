@@ -1,12 +1,23 @@
 var COLS=[["idea","💡 Idea"],["grabado","🎬 Grabado"],["subido","🚀 Subido"]];
-var ideas=[],boards=[],me="",bid="",visto="",editId=null,foto="",dragId=null,db=null,subs=[],unsubC=null,registro=true;
+var ideas=[],boards=[],me="",bid="",visto="",editId=null,foto="",dragId=null,db=null,auth=null,subs=[],unsubC=null,registro=true;
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function toast(t){$("toast").textContent=t;$("toast").hidden=false;setTimeout(function(){$("toast").hidden=true},3500)}
 function fallo(){toast("No se pudo guardar. Revisa tu conexión o tu permiso para editar.")}
-// almacenamiento: base compartida si existe; si no, solo este navegador
+
+var firebaseConfig = {
+  apiKey: "AIzaSyAYwKvXz_Y4zv7MrMXdYd_LfKY2LrHHFks",
+  authDomain: "tablerodegrabaciones.firebaseapp.com",
+  projectId: "tablerodegrabaciones",
+  storageBucket: "tablerodegrabaciones.firebasestorage.app",
+  messagingSenderId: "785993026588",
+  appId: "1:785993026588:web:99d7075887abda38e623d9",
+  measurementId: "G-CJ0ZMNLWHV"
+};
+
+// almacenamiento: Firestore en la nube; respaldo en localStorage si no hay conexión/SDK
 var mem={},oyentes=[];try{mem=JSON.parse(ls("db-v2")||"{}")}catch(e){}
 function filas(c,f,op,v){return Object.keys(mem[c]||{}).map(function(k){return Object.assign({},mem[c][k],{id:k})}).filter(function(d){return op==="=="?d[f]===v:(d[f]||[]).indexOf(v)>=0})}
 function commit(){if(ls("db-v2",JSON.stringify(mem))===null)toast("No hay espacio en este navegador: el último cambio no se guardó.");oyentes.slice().forEach(function(f){f()})}
@@ -189,8 +200,11 @@ function modo(){
   document.querySelectorAll(".ojo").forEach(function(o){ver(o,false)});
 }
 async function hash(p,salt){var h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+p));return Array.from(new Uint8Array(h),function(x){return x.toString(16).padStart(2,"0")}).join("")}
+function emailDe(u){return u+"@tablerodegrabaciones.local"}
+
 function entrar(u){
   me=u;ls("sesion",u);$("login").hidden=true;$("app").hidden=false;$("yo").textContent="👤 "+u;
+  if(Array.isArray(subs)){subs.forEach(function(fn){if(typeof fn==="function")fn()})}
   var primera=true,todos={members:[],invited:[]};
   function junta(){
     var m={};todos.members.concat(todos.invited).forEach(function(t){m[t.id]=t});
@@ -203,6 +217,7 @@ function entrar(u){
   subs=["members","invited"].map(function(f){return store.watch("boards",f,"array-contains",u,function(r){todos[f]=r;junta()})});
   render();
 }
+
 // pasa las ideas de la versión anterior al primer tablero de la cuenta nueva
 async function migrar(u){
   var v=[];try{v=JSON.parse(ls("ideas-v1")||"[]")}catch(e){}
@@ -211,6 +226,7 @@ async function migrar(u){
   for(var i of v){var d=Object.assign({},i,{board:id});delete d.id;await store.set("cards",i.id,d)}
   ls("ideas-v1","[]");
 }
+
 $("lgo").onclick=async function(){
   var u=$("user").value.trim().toLowerCase(),p=$("pass").value,err=function(t){$("lerr").textContent=t};
   if(!/^[a-z0-9_.-]{3,20}$/.test(u))return err("El usuario debe tener de 3 a 20 letras o números, sin espacios.");
@@ -220,20 +236,44 @@ $("lgo").onclick=async function(){
   try{
     var x=await store.get("users",u);
     if(registro){
-      if(x)err("Ese nombre de usuario ya existe.");
-      else{var salt=uid("s");await store.set("users",u,{salt:salt,hash:await hash(p,salt)});await migrar(u);$("pass").value="";entrar(u)}
-    }else if(!x||x.hash!==await hash(p,x.salt))err("Usuario o contraseña incorrectos.");
-    else{$("pass").value="";entrar(u)}
-  }catch(e){err("No se pudo conectar. Revisa que tengas permiso para usar esta página.")}
+      if(x){err("Ese nombre de usuario ya existe.");$("lgo").disabled=false;return}
+      if(auth)await auth.createUserWithEmailAndPassword(emailDe(u),p);
+      var salt=uid("s");await store.set("users",u,{salt:salt,hash:await hash(p,salt)});
+      await migrar(u);$("pass").value="";entrar(u);
+    }else{
+      if(!x||x.hash!==await hash(p,x.salt)){err("Usuario o contraseña incorrectos.");$("lgo").disabled=false;return}
+      if(auth){
+        try{await auth.signInWithEmailAndPassword(emailDe(u),p)}
+        catch(ae){if(ae.code==="auth/user-not-found"||ae.code==="auth/invalid-credential"){await auth.createUserWithEmailAndPassword(emailDe(u),p)}else throw ae}
+      }
+      $("pass").value="";entrar(u);
+    }
+  }catch(e){
+    if(e&&e.code==="auth/email-already-in-use")err("Ese nombre de usuario ya existe.");
+    else if(e&&e.code==="auth/weak-password")err("La contraseña debe tener al menos 6 caracteres.");
+    else err("No se pudo conectar. Revisa tu conexión o que tengas permiso para usar esta página.");
+  }
   $("lgo").disabled=false;
 };
 $("pass").onkeydown=$("pass2").onkeydown=function(e){if(e.key==="Enter")$("lgo").click()};
 $("lswap").onclick=function(){registro=!registro;modo()};
-$("salir").onclick=function(){ls("sesion","");location.reload()};
+$("salir").onclick=async function(){
+  ls("sesion","");
+  if(auth){try{await auth.signOut()}catch(e){}}
+  location.reload();
+};
 dosToques($("del"),"Eliminar",function(){store.del("cards",editId).then(function(){$("dlg").close()},fallo)});
+
 (async function(){
-  try{if(window.claude&&window.claude.use)db=await window.claude.use("db")}catch(e){}
+  try{
+    if(window.firebase&&window.firebase.initializeApp){
+      var app=firebase.apps.length?firebase.app():firebase.initializeApp(firebaseConfig);
+      db=firebase.firestore(app);
+      auth=firebase.auth(app);
+    }
+  }catch(e){}
   var u=ls("sesion");
-  try{if(u&&!await store.get("users",u)){ls("sesion","");u=""}}catch(e){}registro=false;modo();
+  try{if(u&&!await store.get("users",u)){ls("sesion","");u=""}}catch(e){}
+  registro=false;modo();
   if(u)entrar(u);else $("login").hidden=false;
 })();
