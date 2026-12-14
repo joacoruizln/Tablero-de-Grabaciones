@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tablero de Grabaciones</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="centro" id="login" hidden>
+  <h1>Tablero de Grabaciones</h1>
+  <p id="lsub"></p>
+  <input id="user" placeholder="Nombre de usuario" autocomplete="username" maxlength="20" aria-label="Nombre de usuario">
+  <div class="pw"><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" aria-label="Contraseña"><button type="button" class="ojo" data-de="pass" aria-label="Mostrar contraseña" aria-pressed="false">👁️</button></div>
+  <div class="pw" id="rep" hidden><input id="pass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" aria-label="Repite la contraseña"><button type="button" class="ojo" data-de="pass2" aria-label="Mostrar contraseña" aria-pressed="false">👁️</button></div>
+  <div class="note" id="lerr" role="alert"></div>
+  <button class="primary full" id="lgo"></button>
+  <button class="full" id="lswap"></button>
+</section>
+<div id="app" hidden>
+<header>
+  <button class="ico" id="menu" aria-label="Menú de tableros">☰</button>
+  <h1 id="titulo"></h1>
+  <button class="ico" id="puntos" aria-label="Opciones del tablero">⋮</button>
+  <button class="primary" id="nueva">+ Nueva idea</button>
+</header>
+<main class="board" id="board"></main>
+<div class="centro" id="vacio"><p>Todavía no tienes un tablero abierto.</p><button class="primary" id="crear1">Crear tablero</button></div>
+</div>
+<dialog id="drawer">
+  <div class="fila"><strong class="nom" id="yo"></strong><button id="cerrarm" aria-label="Cerrar menú">×</button></div>
+  <button class="primary full" id="crear">+ Crear nuevo tablero</button>
+  <div id="lista"></div>
+  <button class="full" id="salir">Cerrar sesión</button>
+</dialog>
+<dialog id="opts"><h2 id="otitle" style="margin:0"></h2>
+  <button class="full" id="oinv">Invitar a tabla</button>
+  <button class="full danger" id="odel"></button>
+  <button class="full" id="ocancel">Cancelar</button>
+</dialog>
+<dialog id="ask"><label for="ainput" id="alabel"></label><input type="text" id="ainput" maxlength="40" autocomplete="off">
+  <div class="note" id="aerr" role="alert"></div>
+  <div class="actions"><button id="acancel">Cancelar</button><button class="primary" id="aok"></button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dlg">
+  <h2 id="dtitle" style="margin:0 0 4px">Nueva idea</h2>
+  <label for="nombre">Nombre de la idea</label>
+  <input type="text" id="nombre" maxlength="80">
+  <label for="desc">Descripción de la idea</label>
+  <textarea id="desc"></textarea>
+  <label for="part">Participantes</label>
+  <div class="chips" id="chips"><input type="text" id="part" placeholder="Escribe un nombre y pulsa Enter" autocomplete="off"></div>
+  <label for="foto">Foto <span class="opt">(opcional)</span></label>
+  <input type="file" id="foto" accept="image/*" hidden>
+  <button type="button" class="addfoto" id="addfoto"><span class="cam">📷</span><span id="aflabel">Añadir foto</span></button>
+  <div class="prev" id="prev"><img id="pimg" alt="Foto de la idea"><button type="button" id="quitar">Quitar foto</button></div>
+  <div class="note" id="err" role="alert"></div>
+  <div class="actions">
+    <button type="button" class="danger left" id="del" hidden>Eliminar</button>
+    <button type="button" id="cancel">Cancelar</button>
+    <button type="button" class="primary" id="save">Guardar</button>
+  </div>
+</dialog>
+
+<script src="script.js"></script>
+</body>
+</html>
